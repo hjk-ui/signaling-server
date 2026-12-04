@@ -1,13 +1,33 @@
 const http = require('http');
 const { WebSocketServer } = require('ws');
+const { RtcTokenBuilder, RtcRole } = require('agora-token');
 
 const port = Number(process.env.PORT || 10000);
 const rooms = new Map();
+const appId = process.env.AGORA_APP_ID || '';
+const appCertificate = process.env.AGORA_APP_CERTIFICATE || '';
 
 const httpServer = http.createServer((request, response) => {
+  const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+  if (url.pathname === '/health') {
+    return json(response, { ok: true, service: 'echocall-signaling', agoraConfigured: Boolean(appId && appCertificate) });
+  }
+  if (url.pathname === '/rtc-token' && request.method === 'GET') {
+    const channel = String(url.searchParams.get('channel') || '').trim();
+    const uid = Number(url.searchParams.get('uid') || 0);
+    if (!appId || !appCertificate) return json(response, { error: 'Agora token service is not configured' }, 503);
+    if (!channel || !Number.isInteger(uid) || uid < 0) return json(response, { error: 'channel and numeric uid are required' }, 400);
+    const token = RtcTokenBuilder.buildTokenWithUid(appId, appCertificate, channel, uid, RtcRole.PUBLISHER, 3600, 3600);
+    return json(response, { token, expiresIn: 3600 });
+  }
   response.writeHead(200, { 'content-type': 'application/json' });
   response.end(JSON.stringify({ ok: true, service: 'echocall-signaling' }));
 });
+
+function json(response, body, status = 200) {
+  response.writeHead(status, { 'content-type': 'application/json' });
+  response.end(JSON.stringify(body));
+}
 
 const websocketServer = new WebSocketServer({ server: httpServer, path: '/ws' });
 
