@@ -1,6 +1,7 @@
 const http = require('http');
 const { WebSocketServer } = require('ws');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
+require('dotenv').config();
 
 const port = Number(process.env.PORT || 10000);
 const rooms = new Map();
